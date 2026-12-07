@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 610" role="img" aria-labelledby="title desc">
+<title id="title">Трёхмерная схема электроснабжения</title>
+<desc id="desc">Источник питания, трансформаторная подстанция, распределительный узел и объект потребителя соединены кабельными линиями.</desc>
+<defs>
+ <linearGradient id="wire" x1="100" y1="100" x2="650" y2="500" gradientUnits="userSpaceOnUse"><stop stop-color="#b5e3ff"/><stop offset=".45" stop-color="#62b2ff"/><stop offset="1" stop-color="#2764b4"/></linearGradient>
+ <linearGradient id="top" x1="280" y1="190" x2="490" y2="330" gradientUnits="userSpaceOnUse"><stop stop-color="#8ccaff"/><stop offset="1" stop-color="#2767ad"/></linearGradient>
+ <linearGradient id="side" x1="300" y1="300" x2="470" y2="470" gradientUnits="userSpaceOnUse"><stop stop-color="#174b7a"/><stop offset="1" stop-color="#091d33"/></linearGradient>
+ <filter id="glow" x="-80%" y="-80%" width="260%" height="260%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+ <pattern id="grid" width="28" height="28" patternUnits="userSpaceOnUse"><path d="M28 0H0V28" fill="none" stroke="#5a91c2" stroke-opacity=".15" stroke-width=".8"/></pattern>
+</defs>
+<path d="M45 440 380 245 715 440 380 595Z" fill="url(#grid)" stroke="#315b83" stroke-opacity=".55"/>
+<path d="M75 440 380 264 685 440 380 580Z" fill="none" stroke="#4b8ac3" stroke-opacity=".42" stroke-dasharray="5 8"/>
+<!-- Воздушная линия и опора -->
+<g stroke="#9bcfff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+ <path d="M120 305 155 145 190 305M137 224h36M129 260h52M145 190h20M155 145v-24M120 305h70"/>
+ <path d="m138 170-35-16m35 16 36-16m-43 54-31-14m31 14 32-14" stroke-width="2"/>
+ <path d="M155 121 250 160 350 128 470 166 610 124" stroke="#62b2ff" stroke-width="2.5" fill="none"/>
+</g>
+<g fill="#0d2742" stroke="#71baff" stroke-width="1.6">
+ <path d="m90 310 34-20 34 20-34 20Z"/><path d="M90 310v22l34 20v-22Z" fill="#102f4e"/><path d="M124 330v22l34-20v-22Z" fill="#0b2037"/>
+</g>
+<!-- Трансформаторная подстанция -->
+<g stroke="#83c4ff" stroke-width="1.7" stroke-linejoin="round">
+ <path d="m255 275 128-74 150 86-128 75Z" fill="url(#top)"/>
+ <path d="m255 275 150 87v130l-150-88Z" fill="#123b62"/>
+ <path d="m405 362 128-75v130l-128 75Z" fill="url(#side)"/>
+ <path d="m282 291 0 82 34 20v-82Z" fill="#0b223a"/><path d="m329 318 0 82 34 20v-82Z" fill="#0b223a"/>
+ <path d="m419 379 28-16v65l-28 16Z" fill="#081b2d"/><path d="m463 353 28-16v65l-28 16Z" fill="#081b2d"/>
+ <path d="m293 260 0-33m30 16 0-34m30 17 0-34m30 17 0-34" stroke="#b5e3ff" stroke-width="3"/>
+ <path d="M282 227h22m8-17h22m8-17h22m8-17h22" stroke-width="2"/>
+</g>
+<!-- Распределительный шкаф -->
+<g stroke="#8ac8ff" stroke-width="1.6" stroke-linejoin="round">
+ <path d="m505 240 72-42 82 48-72 42Z" fill="#4389c6"/>
+ <path d="m505 240 82 48v115l-82-48Z" fill="#123b61"/>
+ <path d="m587 288 72-42v115l-72 42Z" fill="#0a2038"/>
+ <path d="m524 250 0 89 43 25v-89Z" fill="#0a1b2d"/>
+ <path d="m535 265 21 12m-21 9 21 12m-21 9 21 12" stroke="#72b9ff" stroke-width="3"/>
+ <circle cx="570" cy="344" r="4" fill="#71f1d6" stroke="none"/>
+</g>
+<!-- Объект потребителя -->
+<g stroke="#80c4ff" stroke-width="1.6" stroke-linejoin="round">
+ <path d="m580 410 70-41 66 38-70 41Z" fill="#2b659c"/>
+ <path d="m580 410 66 38v74l-66-38Z" fill="#12395d"/>
+ <path d="m646 448 70-41v74l-70 41Z" fill="#0b2037"/>
+ <path d="m595 414 51-29 50 29-50 30Z" fill="#6db4f3"/>
+ <path d="M611 425v34m20-22v34m21-22v34" stroke="#a6d8ff" stroke-width="3"/>
+</g>
+<!-- Кабельный маршрут и движущийся импульс -->
+<path d="M158 330 220 366 255 345M533 417 587 448 646 482" fill="none" stroke="url(#wire)" stroke-width="4" stroke-linecap="round" filter="url(#glow)"/>
+<path d="M158 330 220 366 255 345 405 432 533 357 587 405 646 482" fill="none" stroke="#bce7ff" stroke-opacity=".85" stroke-width="2" stroke-dasharray="3 13" stroke-linecap="round">
+ <animate attributeName="stroke-dashoffset" from="0" to="-64" dur="2.4s" repeatCount="indefinite"/>
+</path>
+<g fill="#8fd0ff" filter="url(#glow)"><circle cx="158" cy="330" r="5"/><circle cx="533" cy="357" r="5"/><circle cx="646" cy="482" r="5"/></g>
+<!-- Подписи -->
+<g font-family="Manrope,Arial,sans-serif" fill="#ffffff" font-size="31" font-weight="800" letter-spacing=".3">
+ <text x="22" y="400">ИСТОЧНИК</text>
+ <text x="262" y="540">ПОДСТАНЦИЯ</text>
+ <text x="540" y="190">УЗЕЛ</text>
+ <text x="590" y="566">ОБЪЕКТ</text>
+</g>
+<g stroke="#6daee9" stroke-width="1.2" fill="none"><path d="m123 374 0-28m250 144 0-35m235-250 0 48m65 250-8 25"/></g>
+</svg>
