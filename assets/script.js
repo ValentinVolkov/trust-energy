@@ -6,6 +6,19 @@ menuButton?.addEventListener('click', () => {
   menuButton.setAttribute('aria-expanded', String(open));
 });
 
+const isMobileNav = () => window.matchMedia('(max-width: 1249px)').matches;
+// On phones the «Услуги» / «Статьи» links only unfold their lists; the lists hold the real destinations.
+nav?.querySelectorAll('.nav-services-link, .nav-articles-link').forEach((link) => link.addEventListener('click', (event) => {
+  if (!isMobileNav()) return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+  const group = link.closest('.nav-services, .nav-articles-group');
+  const open = !group.classList.contains('open');
+  nav.querySelectorAll('.nav-services, .nav-articles-group').forEach((g) => {
+    g.classList.toggle('open', g === group && open);
+    g.querySelector('.services-toggle, .articles-toggle')?.setAttribute('aria-expanded', String(g === group && open));
+  });
+}));
 nav?.querySelectorAll('a').forEach((link) => link.addEventListener('click', () => {
   nav.classList.remove('open');
   menuButton?.setAttribute('aria-expanded', 'false');
@@ -48,7 +61,7 @@ document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && nav?.classList.contains('open')) closeResponsiveMenu();
 });
 window.addEventListener('resize', () => {
-  if (window.matchMedia('(min-width: 1100px)').matches) closeResponsiveMenu();
+  if (window.matchMedia('(min-width: 1250px)').matches) closeResponsiveMenu();
 }, { passive: true });
 
 // Floating navigation gently compacts after the visitor starts exploring.
@@ -282,14 +295,20 @@ window.addEventListener('resize', () => {
 (() => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const effectsButton = document.getElementById('te-effects-toggle');
+  const effectsLabel = effectsButton?.querySelector('.te-effects-label');
   let effectsEnabled = true;
-  try { effectsEnabled = localStorage.getItem('te-effects-enabled') !== 'false'; } catch (_) {}
+  let effectsHintShown = false;
+  try {
+    effectsEnabled = localStorage.getItem('te-effects-enabled') !== 'false';
+    effectsHintShown = localStorage.getItem('te-effects-hint-seen') === 'true';
+  } catch (_) {}
+  if (effectsLabel) effectsLabel.textContent = 'Лампочка включает и выключает эффекты';
   const applyEffectsState = () => {
     document.body.classList.toggle('te-effects-off', !effectsEnabled);
     if (effectsButton) {
       effectsButton.setAttribute('aria-pressed', String(effectsEnabled));
-      effectsButton.querySelector('.te-effects-label').textContent = effectsEnabled ? 'Отключить эффекты' : 'Включить эффекты';
-      effectsButton.setAttribute('aria-label', effectsEnabled ? 'Отключить визуальные эффекты' : 'Включить визуальные эффекты');
+      effectsButton.setAttribute('aria-label', effectsEnabled ? 'Выключить визуальные эффекты' : 'Включить визуальные эффекты');
+      effectsButton.setAttribute('title', effectsEnabled ? 'Выключить эффекты' : 'Включить эффекты');
     }
   };
   applyEffectsState();
@@ -297,6 +316,13 @@ window.addEventListener('resize', () => {
     effectsEnabled = !effectsEnabled;
     try { localStorage.setItem('te-effects-enabled', String(effectsEnabled)); } catch (_) {}
     applyEffectsState();
+    if (!effectsHintShown && effectsLabel) {
+      effectsHintShown = true;
+      try { localStorage.setItem('te-effects-hint-seen', 'true'); } catch (_) {}
+      effectsButton.classList.add('te-label-flash');
+      clearTimeout(effectsButton._flash);
+      effectsButton._flash = setTimeout(() => effectsButton.classList.remove('te-label-flash'), 4200);
+    }
     window.dispatchEvent(new CustomEvent('te-effects-change', { detail: { enabled: effectsEnabled } }));
   });
   if (reducedMotion.matches || !('requestAnimationFrame' in window)) {
@@ -689,7 +715,7 @@ window.addEventListener('resize', () => {
     drawUniverse();
     drawWires();
     drawAtoms();
-    drawElectrons();
+    // Cursor area stays particle-free; interaction sparks are emitted only on deliberate clicks.
     drawPointerOrbitals(time);
     animationId = requestAnimationFrame(draw);
   }
@@ -717,21 +743,30 @@ window.addEventListener('resize', () => {
 })();
 
 
-// Custom energy cursor; no probe/crosshair artwork.
+// Minimal electron cursor: a single usable point, not an arrow or an orbit.
 (() => {
   if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
-  const cursor=document.createElement('div'); cursor.id='te-custom-cursor'; cursor.setAttribute('aria-hidden','true');
-  cursor.innerHTML='<span></span><i></i>';
+  const cursor = document.createElement('div');
+  cursor.id = 'te-custom-cursor';
+  cursor.setAttribute('aria-hidden', 'true');
+  cursor.innerHTML = '<span class="te-electron-point"></span>';
+  cursor.classList.add('is-hidden');
   document.body.appendChild(cursor);
-  window.addEventListener('pointermove',e=>{cursor.style.transform=`translate3d(${e.clientX}px,${e.clientY}px,0)`;},{passive:true});
-  document.addEventListener('pointerdown',()=>cursor.classList.add('is-down'));
-  document.addEventListener('pointerup',()=>cursor.classList.remove('is-down'));
-  document.addEventListener('pointerleave',()=>cursor.classList.add('is-hidden'));
-  document.addEventListener('pointerenter',()=>cursor.classList.remove('is-hidden'));
+  document.documentElement.classList.add('te-has-cursor');
+  window.addEventListener('pointermove', event => {
+    if (event.pointerType === 'touch') return;
+    cursor.classList.remove('is-hidden');
+    cursor.style.transform = `translate3d(${event.clientX}px,${event.clientY}px,0)`;
+    cursor.classList.toggle('is-link', !!event.target.closest?.('a,button,summary,select,label,input,textarea,[role=button]'));
+  }, { passive: true });
+  document.addEventListener('pointerdown', () => cursor.classList.add('is-down'));
+  document.addEventListener('pointerup', () => cursor.classList.remove('is-down'));
+  document.documentElement.addEventListener('mouseleave', () => cursor.classList.add('is-hidden'));
+  document.documentElement.addEventListener('mouseenter', () => cursor.classList.remove('is-hidden'));
 })();
 
-// Three-click logo easter egg: a small elastic cable hangs from the lamp.
-// Drag its end to the discreet ENERGY socket; no modal puzzle or blocking overlay.
+// Three-click logo easter egg: "energy.ru" separates from "trust", falls into place,
+// then the visitor connects the loose cable end to it.
 (() => {
   const logo = document.querySelector('.header .brand');
   const lamp = document.querySelector('.header .brand-mark');
@@ -745,41 +780,76 @@ window.addEventListener('resize', () => {
   let raf = 0;
   let dragPoint = null;
   let phase = 0;
-  let celestialTimer = 0;
-  let sunTimer = 0;
   let resizeHandler = null;
+  let scrollHandler = null;
+  let effectTimers = [];
 
-  const createCelestial = () => {
-    if (document.querySelector('.te-celestial-stage')) return;
-    const stage = document.createElement('div');
-    stage.className = 'te-celestial-stage';
-    stage.setAttribute('aria-hidden', 'true');
-    stage.innerHTML = '<div class="te-celestial-quasar"><i class="te-quasar-jet"></i><i class="te-quasar-disk"></i><i class="te-quasar-core"></i><i class="te-quasar-halo"></i></div><div class="te-celestial-sun"><i class="te-sun-surface"></i><i class="te-sun-corona"></i><i class="te-sun-flare"></i></div>';
-    document.body.appendChild(stage);
+  const clearPowerTimers = () => {
+    effectTimers.forEach(timer => window.clearTimeout(timer));
+    effectTimers = [];
   };
 
-  const stopCelestial = () => {
-    if (celestialTimer) clearInterval(celestialTimer);
-    if (sunTimer) clearTimeout(sunTimer);
-    celestialTimer = sunTimer = 0;
-    document.body.classList.remove('te-celestial-powered', 'te-celestial-sun');
-    document.querySelector('.te-celestial-stage')?.remove();
+  const removePowerEffects = () => {
+    clearPowerTimers();
+    document.querySelector('.te-power-effects')?.remove();
+    document.querySelector('.te-power-toast')?.remove();
+  };
+
+  const launchPowerEffects = () => {
+    removePowerEffects();
+    const effects = document.createElement('div');
+    effects.className = 'te-power-effects';
+    effects.setAttribute('aria-hidden', 'true');
+    effects.innerHTML = '<div class="te-power-nebula"></div><div class="te-power-ripple"></div><div class="te-power-shield te-power-shield-left"><i></i><i></i><i></i></div><div class="te-power-shield te-power-shield-right"><i></i><i></i><i></i></div>';
+    const stars = window.innerWidth < 700 ? 18 : 34;
+    for (let n = 0; n < stars; n++) {
+      const star = document.createElement('i');
+      star.className = 'te-power-star';
+      star.style.cssText = `--x:${Math.random() * 100}%;--y:${Math.random() * 100}%;--size:${1 + Math.random() * 2.4}px;--delay:${Math.random() * .8}s`;
+      effects.appendChild(star);
+    }
+    document.body.appendChild(effects);
+
+    const toast = document.createElement('div');
+    toast.className = 'te-power-toast';
+    toast.setAttribute('role', 'status');
+    toast.setAttribute('aria-live', 'polite');
+    toast.innerHTML = '<span class="te-power-toast-dot"></span><span><b>Спасибо! Всё загорелось.</b><small>energy.ru подключён к системе</small></span>';
+    document.body.appendChild(toast);
+
+    effectTimers.push(window.setTimeout(() => {
+      effects.classList.add('is-fading');
+      toast.classList.add('is-leaving');
+    }, 5600));
+    effectTimers.push(window.setTimeout(() => effects.remove(), 7600));
+    effectTimers.push(window.setTimeout(() => toast.remove(), 6500));
+  };
+
+  const stopEffects = () => {
+    document.body.classList.remove('te-lamp-overcharged');
+    removePowerEffects();
   };
 
   const removeCable = () => {
     if (raf) cancelAnimationFrame(raf);
     raf = 0;
+    if (cable?.energyLabel && cable?.brandDomain && !cable.energyLabel.parentElement?.isSameNode(cable.brandDomain)) {
+      cable.brandDomain.appendChild(cable.energyLabel);
+      cable.energyLabel.classList.remove('is-detached');
+      cable.energyLabel.style.cssText = '';
+    }
     cable?.svg.remove();
     cable?.grip.remove();
     cable?.target.remove();
     cable?.hint.remove();
     cable = null;
     if (resizeHandler) window.removeEventListener('resize', resizeHandler);
+    if (scrollHandler) window.removeEventListener('scroll', scrollHandler);
     resizeHandler = null;
+    scrollHandler = null;
     dragging = false;
     connected = false;
-    document.body.classList.remove('te-lamp-overcharged');
-    stopCelestial();
+    stopEffects();
   };
 
   const positionCable = (time = 0) => {
@@ -789,12 +859,11 @@ window.addEventListener('resize', () => {
     const ay = bulb.bottom - 2;
     const swing = dragging && dragPoint
       ? dragPoint
-      : { x: ax + Math.sin(time * .0017 + phase) * 13, y: ay + 82 + Math.abs(Math.sin(time * .0013 + phase)) * 7 };
+      : { x: ax + Math.sin(time * .0017 + phase) * 2.5, y: ay + 96 + Math.abs(Math.sin(time * .0013 + phase)) * 5 };
     cable.grip.style.left = `${swing.x}px`;
     cable.grip.style.top = `${swing.y}px`;
     cable.svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
-    const dx = swing.x - ax;
-    const d = `M ${ax} ${ay} C ${ax + dx * .12 - 34} ${ay + 42}, ${swing.x - dx * .15 + 30} ${swing.y - 28}, ${swing.x} ${swing.y}`;
+    const d = `M ${ax} ${ay} C ${ax - 1} ${ay + 34}, ${swing.x + 1} ${swing.y - 34}, ${swing.x} ${swing.y}`;
     cable.path.setAttribute('d', d);
     cable.shadow.setAttribute('d', d);
     cable.coil.setAttribute('cx', `${swing.x - 3}`);
@@ -811,14 +880,32 @@ window.addEventListener('resize', () => {
     raf = 0;
     cable.grip.classList.add('is-connected');
     cable.target.classList.add('is-connected');
-    cable.hint.querySelector('.te-cable-hint-text').textContent = 'ЭНЕРГИЯ ПОДКЛЮЧЕНА';
+    cable.target.setAttribute('aria-label', 'energy.ru подключён');
+    // The exact same wordmark that left the logo returns to its original place after connection.
+    if (cable.energyLabel && cable.brandDomain) {
+      const label = cable.energyLabel;
+      label.classList.remove('is-detached');
+      label.style.cssText = 'display:inline-block;opacity:0;transform:translateY(-12px) scale(.92);transition:opacity .55s ease,transform .55s cubic-bezier(.2,.8,.2,1);';
+      cable.brandDomain.appendChild(label);
+      requestAnimationFrame(() => {
+        label.style.opacity = '1';
+        label.style.transform = 'translateY(0) scale(1)';
+      });
+      window.setTimeout(() => { label.style.cssText = ''; }, 750);
+    }
+    cable.hint.querySelector('.te-cable-hint-text').textContent = 'СПАСИБО! ЭНЕРГИЯ ПОДКЛЮЧЕНА';
     cable.hint.classList.add('is-powered');
-    document.body.classList.add('te-lamp-overcharged', 'te-celestial-powered');
-    createCelestial();
-    celestialTimer = window.setInterval(() => {
-      document.body.classList.add('te-celestial-sun');
-      sunTimer = window.setTimeout(() => document.body.classList.remove('te-celestial-sun'), 7200);
-    }, 22000);
+    document.body.classList.add('te-lamp-overcharged');
+    launchPowerEffects();
+    window.setTimeout(() => cable?.hint?.classList.add('is-collapsed'), 5200);
+    window.setTimeout(() => {
+      if (!cable || !connected) return;
+      cable.svg.remove(); cable.grip.remove(); cable.target.remove(); cable.hint.remove();
+      cable = null;
+      if (resizeHandler) window.removeEventListener('resize', resizeHandler);
+      if (scrollHandler) window.removeEventListener('scroll', scrollHandler);
+      resizeHandler = null; scrollHandler = null;
+    }, 1100);
   };
 
   const revealCable = () => {
@@ -832,29 +919,114 @@ window.addEventListener('resize', () => {
     const grip = document.createElement('button');
     grip.type = 'button';
     grip.className = 'te-cable-grip';
-    grip.setAttribute('aria-label', 'Взять свободный конец провода и подключить к ENERGY');
+    grip.setAttribute('aria-label', 'Взять свободный конец провода и соединить с energy.ru');
     grip.innerHTML = '<span></span>';
     document.body.appendChild(grip);
 
+    // Move the real logo suffix; do not create a duplicate ENERGY label.
+    const brandDomain = document.querySelector('.header .brand-domain');
+    const energyLabel = brandDomain?.querySelector('.brand-energy');
+    if (!brandDomain || !energyLabel) return;
+    const sourceRect = energyLabel.getBoundingClientRect();
     const target = document.createElement('button');
     target.type = 'button';
     target.className = 'te-energy-port';
-    target.setAttribute('aria-label', 'Подключить провод к ENERGY');
-    target.innerHTML = '<span class="te-energy-core"></span><b>ENERGY</b>';
+    target.setAttribute('aria-label', 'Место подключения energy.ru');
+    target.innerHTML = '<span class="te-energy-core"></span><span class="te-energy-label"></span>';
+    target.querySelector('.te-energy-label').appendChild(energyLabel);
+    energyLabel.classList.add('is-detached');
     document.body.appendChild(target);
+    // Landing point is in the lower-right corner, clear of the main content.
+    const portWidth = Math.max(126, target.getBoundingClientRect().width || 126);
+    const landingX = Math.max(18, window.innerWidth - portWidth - 34);
+    const landingY = Math.max(150, window.innerHeight - (window.innerWidth < 700 ? 112 : 86));
+    const startX = sourceRect ? Math.max(18, sourceRect.left - 10) : landingX;
+    const startY = sourceRect ? sourceRect.top + sourceRect.height * .5 : landingY - 100;
+    target.style.left = `${startX}px`;
+    target.style.top = `${startY}px`;
+    target.style.right = 'auto';
+    target.style.bottom = 'auto';
+    target.style.opacity = '0';
+    target.style.transform = 'translateY(-50%) scale(.76)';
+    if (target.animate) {
+      target.animate([
+        { left: `${startX}px`, top: `${startY}px`, opacity: 0, transform: 'translateY(-50%) scale(.76) rotate(-8deg)' },
+        { left: `${landingX + 8}px`, top: `${landingY - 24}px`, opacity: 1, transform: 'translateY(0) scale(1.06) rotate(4deg)', offset: .72 },
+        { left: `${landingX}px`, top: `${landingY}px`, opacity: 1, transform: 'translateY(0) scale(1) rotate(0deg)' }
+      ], { duration: 1350, easing: 'cubic-bezier(.16,.76,.22,1)', fill: 'forwards' }).onfinish = () => {
+        target.style.left = `${landingX}px`;
+        target.style.top = `${landingY}px`;
+        target.style.right = 'auto';
+        target.style.bottom = 'auto';
+        target.style.opacity = '1';
+        target.style.transform = 'none';
+      };
+    } else {
+      target.style.left = `${landingX}px`;
+      target.style.top = `${landingY}px`;
+      target.style.opacity = '1';
+      target.style.transform = 'none';
+    }
 
     const hint = document.createElement('div');
     hint.className = 'te-cable-hint';
-    hint.innerHTML = '<span class="te-cable-hint-text">Похоже, от лампы свисает провод…</span><button type="button" class="te-cable-hint-close" aria-label="Свернуть подсказку">×</button>';
+    hint.innerHTML = '<span class="te-cable-hint-text">Потяните свободный конец провода к надписи energy.ru</span><button type="button" class="te-cable-hint-close" aria-label="Свернуть подсказку">×</button>';
     document.body.appendChild(hint);
 
-    cable = { svg, path: svg.querySelector('.te-cable-line'), shadow: svg.querySelector('.te-cable-shadow'), coil: svg.querySelector('.te-cable-coil'), grip, target, hint };
+    cable = { svg, path: svg.querySelector('.te-cable-line'), shadow: svg.querySelector('.te-cable-shadow'), coil: svg.querySelector('.te-cable-coil'), grip, target, hint, energyLabel, brandDomain };
     hint.querySelector('.te-cable-hint-close').addEventListener('click', () => hint.classList.add('is-collapsed'));
+    // The energy.ru port itself is also freely movable with mouse or touch.
+    let movingTarget = false;
+    let targetOffsetX = 0;
+    let targetOffsetY = 0;
+    target.addEventListener('pointerdown', event => {
+      if (connected) return;
+      const rect = target.getBoundingClientRect();
+      movingTarget = true;
+      targetOffsetX = event.clientX - rect.left;
+      targetOffsetY = event.clientY - rect.top;
+      target.style.left = `${rect.left}px`;
+      target.style.top = `${rect.top}px`;
+      target.style.right = 'auto';
+      target.style.bottom = 'auto';
+      target.classList.add('is-moving');
+      try { target.setPointerCapture(event.pointerId); } catch (_) {}
+      event.preventDefault();
+      event.stopPropagation();
+    });
+    target.addEventListener('pointermove', event => {
+      if (!movingTarget) return;
+      const maxX = Math.max(0, window.innerWidth - target.offsetWidth);
+      const maxY = Math.max(0, window.innerHeight - target.offsetHeight);
+      const x = Math.max(0, Math.min(maxX, event.clientX - targetOffsetX));
+      const y = Math.max(0, Math.min(maxY, event.clientY - targetOffsetY));
+      target.style.left = `${x}px`;
+      target.style.top = `${y}px`;
+      // When the port is moved, keep the loose cable endpoint easy to reach.
+      if (!dragging) {
+        dragPoint = { x: x + target.offsetWidth / 2, y: y + target.offsetHeight / 2 };
+        if (raf) cancelAnimationFrame(raf);
+        raf = 0;
+        positionCable(performance.now());
+      }
+      event.preventDefault();
+    });
+    const finishTargetMove = event => {
+      if (!movingTarget) return;
+      movingTarget = false;
+      target.classList.remove('is-moving');
+      dragPoint = null;
+      if (!dragging && !connected) raf = requestAnimationFrame(positionCable);
+      event.preventDefault();
+    };
+    target.addEventListener('pointerup', finishTargetMove);
+    target.addEventListener('pointercancel', finishTargetMove);
+
     grip.addEventListener('pointerdown', event => {
       if (connected) return;
       dragging = true;
       dragPoint = { x: event.clientX, y: event.clientY };
-      grip.setPointerCapture?.(event.pointerId);
+      try { grip.setPointerCapture(event.pointerId); } catch (_) {}
       grip.classList.add('is-grabbed');
       if (raf) cancelAnimationFrame(raf);
       raf = 0;
@@ -870,22 +1042,27 @@ window.addEventListener('resize', () => {
       if (!dragging) return;
       dragging = false;
       grip.classList.remove('is-grabbed');
-      const r = target.getBoundingClientRect();
+      const rect = target.getBoundingClientRect();
       const x = event.clientX, y = event.clientY;
-      const inside = x >= r.left - 20 && x <= r.right + 20 && y >= r.top - 20 && y <= r.bottom + 20;
-      if (inside) powerUp();
-      else { dragPoint = null; raf = requestAnimationFrame(positionCable); }
+      const inside = x >= rect.left - 26 && x <= rect.right + 26 && y >= rect.top - 26 && y <= rect.bottom + 26;
+      if (inside) {
+        dragPoint = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+        positionCable(performance.now());
+        powerUp();
+      } else {
+        dragPoint = null;
+        raf = requestAnimationFrame(positionCable);
+      }
     };
     grip.addEventListener('pointerup', release);
     grip.addEventListener('pointercancel', release);
     target.addEventListener('click', event => {
       if (!connected && event.detail === 0) powerUp(); // keyboard activation
     });
-    target.addEventListener('pointerup', event => {
-      if (dragging) release(event);
-    });
     resizeHandler = () => { if (cable && !dragging && !connected) positionCable(performance.now()); };
+    scrollHandler = () => { if (cable && !dragging && !connected) positionCable(performance.now()); };
     window.addEventListener('resize', resizeHandler, { passive: true });
+    window.addEventListener('scroll', scrollHandler, { passive: true });
     phase = Math.random() * Math.PI * 2;
     positionCable(performance.now());
   };
@@ -895,9 +1072,13 @@ window.addEventListener('resize', () => {
     clicks += 1;
     clearTimeout(clickTimer);
     clickTimer = window.setTimeout(() => {
-      if (clicks > 0 && clicks < 3) window.location.href = logo.href;
+      if (clicks > 0 && clicks < 3) {
+        const clean = path => path.replace(/index\.html$/, '');
+        if (clean(new URL(logo.href, location.href).pathname) === clean(location.pathname)) window.scrollTo({ top: 0, behavior: 'smooth' });
+        else window.location.href = logo.href;
+      }
       clicks = 0;
-    }, 900);
+    }, 650);
     if (clicks >= 3) {
       clearTimeout(clickTimer);
       clicks = 0;
@@ -906,6 +1087,7 @@ window.addEventListener('resize', () => {
     }
   });
 })();
+
 
 // Brand-styled context menu with real copy/paste actions (clipboard permissions remain browser-controlled).
 (() => {
@@ -938,42 +1120,24 @@ window.addEventListener('resize', () => {
 })();
 
 
-// Customer email: copy address, then guide the visitor to the document-enabled request form.
+// Customer email: copy immediately, wait four seconds, then guide to the attachment-enabled form.
 (() => {
   const card = document.querySelector('[data-copy-email]');
   if (!card) return;
   const copyText = async (value) => {
-    if (navigator.clipboard && window.isSecureContext) {
-      await navigator.clipboard.writeText(value);
-      return;
-    }
-    const helper = document.createElement('textarea');
-    helper.value = value;
-    helper.setAttribute('readonly', '');
-    helper.style.position = 'fixed';
-    helper.style.opacity = '0';
-    document.body.appendChild(helper);
-    helper.select();
-    const ok = document.execCommand('copy');
-    helper.remove();
-    if (!ok) throw new Error('copy unavailable');
+    if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(value); return; }
+    const helper=document.createElement('textarea'); helper.value=value; helper.setAttribute('readonly',''); helper.style.position='fixed'; helper.style.opacity='0'; document.body.appendChild(helper); helper.select(); const ok=document.execCommand('copy'); helper.remove(); if(!ok) throw new Error('copy unavailable');
   };
+  let delayedScroll=0;
   card.addEventListener('click', async () => {
-    const value = card.dataset.copyEmail || 'roman@trust-energy.ru';
-    try {
-      await copyText(value);
-      card.classList.add('is-copied');
-      const address = card.querySelector('.customer-email-address');
-      if (address) address.dataset.originalText ||= address.textContent.trim();
-      if (address) address.innerHTML = 'Адрес скопирован <i aria-hidden="true">✓</i>';
-    } catch (_) {
-      card.classList.add('copy-failed');
-    }
-    document.querySelector('.lead-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    window.setTimeout(() => {
-      const address = card.querySelector('.customer-email-address');
-      if (address && address.dataset.originalText) address.innerHTML = `${address.dataset.originalText} <i aria-hidden="true">↗</i>`;
-      card.classList.remove('is-copied', 'copy-failed');
-    }, 2400);
+    const value=card.dataset.copyEmail||'roman@trust-energy.ru';
+    const address=card.querySelector('.customer-email-address');
+    try { await copyText(value); card.classList.add('is-copied'); if(address){address.dataset.originalText ||= address.innerHTML; address.innerHTML='Адрес скопирован <i aria-hidden="true">✓</i>'; } }
+    catch (_) { card.classList.add('copy-failed'); if(address){address.dataset.originalText ||= address.innerHTML; address.innerHTML='Выделите адрес и скопируйте вручную';} }
+    window.clearTimeout(delayedScroll);
+    delayedScroll=window.setTimeout(()=>{
+      document.querySelector('.lead-form-card')?.scrollIntoView({behavior:'smooth',block:'center'});
+      window.setTimeout(()=>{if(address&&address.dataset.originalText)address.innerHTML=address.dataset.originalText;card.classList.remove('is-copied','copy-failed');},900);
+    },4000);
   });
 })();
