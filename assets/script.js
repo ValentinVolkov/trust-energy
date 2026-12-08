@@ -278,7 +278,7 @@ window.addEventListener('resize', () => {
   });
 })();
 
-// Four-layer electric universe: nebulae/stars, power traces, atoms/molecules, electrons/sparks.
+// Four-layer electric universe: nebulae/stars, power traces, atoms/molecules and electrons.
 (() => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   const effectsButton = document.getElementById('te-effects-toggle');
@@ -300,7 +300,7 @@ window.addEventListener('resize', () => {
     window.dispatchEvent(new CustomEvent('te-effects-change', { detail: { enabled: effectsEnabled } }));
   });
   if (reducedMotion.matches || !('requestAnimationFrame' in window)) {
-    if (effectsButton) effectsButton.hidden = true;
+    // Keep the effects toggle visible; reduced-motion users retain the static background.
     return;
   }
 
@@ -324,7 +324,6 @@ window.addEventListener('resize', () => {
   let atoms = [];
   let bonds = [];
   let electrons = [];
-  let sparks = [];
   let compact = window.matchMedia('(max-width: 720px)').matches;
   const pointer = { x: -1000, y: -1000, active: false, energy: 0, lastX: -1000, lastY: -1000 };
   const rand = (min, max) => min + Math.random() * (max - min);
@@ -586,28 +585,11 @@ window.addEventListener('resize', () => {
         glow(x + Math.cos(angle) * atom.radius * 0.14, y + Math.sin(angle) * atom.radius * 0.14,
           Math.max(1, atom.radius * 0.045), n === 1 ? 'rgba(135, 231, 255, .75)' : 'rgba(89, 171, 255, .78)', 6);
       }
-      if (pointer.active) {
-        const distance = Math.hypot(x - pointer.x, y - pointer.y);
-        if (distance < 92 && frame % 8 === index % 8) {
-          spawnSpark(x, y, pointer.x + rand(-8, 8), pointer.y + rand(-8, 8), 0.7);
-        }
-      }
     });
   }
 
-  function spawnSpark(x1, y1, x2, y2, power = 1) {
-    if (sparks.length > 32) return;
-    const dx = x2 - x1;
-    const dy = y2 - y1;
-    const length = Math.hypot(dx, dy) || 1;
-    const nx = -dy / length;
-    const ny = dx / length;
-    const bend = rand(-8, 8) * power;
-    sparks.push({ x1, y1, x2, y2, cx: (x1 + x2) / 2 + nx * bend, cy: (y1 + y2) / 2 + ny * bend, life: 1, decay: rand(0.045, 0.085) });
-  }
-
   function drawElectrons() {
-    // Layer 4: fast free electrons. Close passes create short blue-white discharge sparks.
+    // Free electrons drift independently. No connecting rods, discharge streaks or sparks.
     electrons.forEach((particle) => {
       particle.phase += particle.speed;
       particle.vx += Math.cos(particle.phase) * 0.0035;
@@ -617,10 +599,9 @@ window.addEventListener('resize', () => {
         const dy = pointer.y - particle.y;
         const distance = Math.hypot(dx, dy) || 1;
         if (distance < 175) {
-          const force = (1 - distance / 175) * (0.065 + pointer.energy * 0.11) * particle.charge;
+          const force = (1 - distance / 175) * (0.035 + pointer.energy * 0.055) * particle.charge;
           particle.vx += dx / distance * force;
           particle.vy += dy / distance * force;
-          if (distance < 25) particle.flash = Math.max(particle.flash, 0.75);
         }
       }
       particle.vx *= 0.988;
@@ -631,101 +612,68 @@ window.addEventListener('resize', () => {
       if (particle.x > width + 12) particle.x = -12;
       if (particle.y < -12) particle.y = height + 12;
       if (particle.y > height + 12) particle.y = -12;
-      particle.flash = Math.max(0, particle.flash - 0.045);
       const pulse = 0.55 + 0.45 * Math.sin(particle.phase * 2.7);
-      const radius = particle.radius * (0.78 + pulse * 0.55 + particle.flash * 0.8);
-      glow(particle.x, particle.y, radius, `rgba(121, 221, 255, ${0.44 + pulse * 0.42})`, 7 + pulse * 10 + particle.flash * 14);
-      if (particle.flash > 0.12) glow(particle.x, particle.y, radius * 2, `rgba(226, 251, 255, ${particle.flash * 0.7})`, 19);
+      const radius = particle.radius * (0.78 + pulse * 0.55);
+      glow(particle.x, particle.y, radius, `rgba(121, 221, 255, ${0.38 + pulse * 0.34})`, 7 + pulse * 9);
     });
-
-    for (let i = 0; i < electrons.length; i += 1) {
-      const p = electrons[i];
-      for (let j = i + 1; j < electrons.length; j += 1) {
-        const q = electrons[j];
-        const dx = p.x - q.x;
-        const dy = p.y - q.y;
-        const distanceSquared = dx * dx + dy * dy;
-        if (distanceSquared > 76 * 76) continue;
-        const distance = Math.sqrt(distanceSquared) || 1;
-        const fade = 1 - distance / 76;
-        ctx.beginPath();
-        ctx.moveTo(p.x, p.y);
-        ctx.lineTo(q.x, q.y);
-        ctx.strokeStyle = `rgba(79, 181, 244, ${fade * 0.2})`;
-        ctx.lineWidth = 0.45 + fade * 0.4;
-        ctx.stroke();
-        if (distance < 12 && Math.random() < 0.045) {
-          p.flash = 1;
-          q.flash = 1;
-          const midpointX = (p.x + q.x) / 2;
-          const midpointY = (p.y + q.y) / 2;
-          spawnSpark(p.x, p.y, q.x, q.y, 1);
-          glow(midpointX, midpointY, 3, 'rgba(230, 250, 255, .95)', 20);
-        } else if (distance < 48 && Math.random() < 0.0025) {
-          spawnSpark(p.x, p.y, q.x, q.y, fade);
-        }
-      }
-    }
-
-    sparks = sparks.filter((spark) => spark.life > 0);
-    sparks.forEach((spark) => {
-      spark.life -= spark.decay;
-      ctx.beginPath();
-      ctx.moveTo(spark.x1, spark.y1);
-      ctx.quadraticCurveTo(spark.cx, spark.cy, spark.x2, spark.y2);
-      ctx.strokeStyle = `rgba(137, 222, 255, ${spark.life * 0.86})`;
-      ctx.lineWidth = 1.35 * spark.life;
-      ctx.shadowColor = '#82dcff';
-      ctx.shadowBlur = 13;
-      ctx.stroke();
-      ctx.shadowBlur = 0;
-      if (spark.life > 0.55) glow(spark.x2, spark.y2, 1.5, `rgba(238, 253, 255, ${spark.life})`, 12);
-    });
-
-    if (pointer.active) {
-      const gradient = ctx.createRadialGradient(pointer.x, pointer.y, 0, pointer.x, pointer.y, 118);
-      gradient.addColorStop(0, 'rgba(65, 190, 255, .17)');
-      gradient.addColorStop(0.48, 'rgba(39, 133, 255, .07)');
-      gradient.addColorStop(1, 'rgba(39, 155, 255, 0)');
-      ctx.fillStyle = gradient;
-      ctx.beginPath();
-      ctx.arc(pointer.x, pointer.y, 118, 0, Math.PI * 2);
-      ctx.fill();
-      if (pointer.energy > 0.2 && frame % 3 === 0) {
-        for (let i = 0; i < 2; i += 1) {
-          spawnSpark(pointer.x + rand(-18, 18), pointer.y + rand(-18, 18), pointer.x + rand(-50, 50), pointer.y + rand(-50, 50), pointer.energy);
-        }
-      }
-    }
     pointer.energy *= 0.965;
   }
 
-
   let pointerOrbitPhase = 0;
-  let pointerOrbitVisible = false;
   let pointerOrbitNext = 0;
+  let pointerOrbitElectrons = [];
+  let pointerSequence = 0;
+  let pointerBurstUntil = 0;
   function drawPointerOrbitals(time) {
     if (!pointer.active) return;
-    if (time > pointerOrbitNext) {
-      pointerOrbitVisible = Math.random() > 0.28;
-      pointerOrbitNext = time + rand(900, 2400);
-    }
-    if (!pointerOrbitVisible) return;
-    pointerOrbitPhase += compact ? 0.052 : 0.066;
-    // Only luminous electron points orbit the pointer; intentionally no orbit paths, rods or connecting lines.
+    pointerOrbitPhase += compact ? 0.026 : 0.034;
     const rings = [
-      { rx: 22, ry: 9, angle: -0.55, speed: 1.0, phase: 0.0 },
-      { rx: 35, ry: 14, angle: 0.72, speed: -0.78, phase: 2.0 },
-      { rx: 47, ry: 18, angle: -1.02, speed: 0.52, phase: 4.1 }
+      { rx: 22, ry: 9, angle: -0.55, speed: 1.0 },
+      { rx: 35, ry: 14, angle: 0.72, speed: -0.78 },
+      { rx: 47, ry: 18, angle: -1.02, speed: 0.52 }
     ];
-    rings.forEach((ring) => {
-      const a = ring.angle;
-      const t = pointerOrbitPhase * ring.speed + ring.phase;
-      const x = pointer.x + Math.cos(a) * Math.cos(t) * ring.rx - Math.sin(a) * Math.sin(t) * ring.ry;
-      const y = pointer.y + Math.sin(a) * Math.cos(t) * ring.rx + Math.cos(a) * Math.sin(t) * ring.ry;
-      glow(x, y, 2.1, 'rgba(207, 247, 255, .98)', 13);
-      glow(x, y, 1.0, 'rgba(255, 255, 255, 1)', 5);
+    // Invisible orbital paths: only electrons are rendered.
+    if (time >= pointerOrbitNext) {
+      if (pointerSequence < 4) {
+        const ringIndex = pointerSequence % rings.length;
+        pointerOrbitElectrons.push({ ring:ringIndex, phase:rand(0,Math.PI*2), direction:Math.random()<.5?-1:1, age:0, duration:rand(4200,5600), launch:700, size:rand(1.7,2.4), phaseType:'single' });
+        pointerSequence++;
+        pointerOrbitNext = time + rand(520,850);
+      } else if (pointerSequence === 4) {
+        // Once the first electrons have launched, reveal the full orbital cloud together.
+        for (let i=0;i<15;i++) pointerOrbitElectrons.push({ring:i%3,phase:rand(0,Math.PI*2),direction:Math.random()<.5?-1:1,age:rand(0,500),duration:rand(2600,4200),launch:650,size:rand(1.2,2.3),phaseType:'swarm'});
+        pointerSequence++;
+        pointerBurstUntil = time + 5200;
+        pointerOrbitNext = time + 5200;
+      } else {
+        // A short, soft flash: electrons appear at once at many positions around the pointer.
+        pointerOrbitElectrons = Array.from({length:28},(_,i)=>({ring:i%3,phase:rand(0,Math.PI*2),direction:Math.random()<.5?-1:1,age:rand(0,180),duration:rand(850,1450),launch:0,size:rand(1.5,3.0),phaseType:'flash'}));
+        pointerSequence = 0;
+        pointerOrbitNext = time + rand(7200,9800);
+      }
+    }
+    pointerOrbitElectrons = pointerOrbitElectrons.filter(e=>e.age<e.duration);
+    pointerOrbitElectrons.forEach(e=>{
+      e.age += compact ? 27 : 31;
+      const ring=rings[e.ring];
+      const angle=e.phase + pointerOrbitPhase*ring.speed*e.direction;
+      const orbitalX=Math.cos(angle)*ring.rx;
+      const orbitalY=Math.sin(angle)*ring.ry;
+      const launchProgress=e.launch ? Math.min(1,e.age/e.launch) : 1;
+      const eased=1-Math.pow(1-launchProgress,3);
+      const spread=e.phaseType==='flash' ? 1.0 : eased;
+      const x=pointer.x+orbitalX*spread;
+      const y=pointer.y+orbitalY*spread;
+      const fadeIn=Math.min(1,e.age/(e.phaseType==='flash'?90:240));
+      const fadeOut=Math.min(1,(e.duration-e.age)/350);
+      const alpha=Math.max(0,Math.min(fadeIn,fadeOut));
+      glow(x,y,e.size,`rgba(190, 239, 255, ${0.96*alpha})`,13*alpha);
+      glow(x,y,Math.max(.7,e.size*.45),`rgba(255,255,255,${alpha})`,5*alpha);
     });
+    if (time < pointerBurstUntil) {
+      // A restrained luminous nucleus remains, without drawing rings or connecting lines.
+      glow(pointer.x,pointer.y,2.4,'rgba(155,226,255,.25)',10);
+    }
   }
 
   function draw(time) {
@@ -768,10 +716,264 @@ window.addEventListener('resize', () => {
   });
 })();
 
-/* TrustEnergy restored extras */
 
-/* Probe cursor, electrical click sparks, cable easter egg, context menu and email shortcut */
-(()=>{const fine=matchMedia('(hover:hover) and (pointer:fine)').matches;if(fine){const c=document.createElement('div');c.id='te-custom-cursor';c.innerHTML='<svg viewBox="0 0 48 48"><defs><radialGradient id="te-electron-core" cx="35%" cy="28%"><stop offset="0" stop-color="#fff"/><stop offset=".24" stop-color="#d9fbff"/><stop offset=".62" stop-color="#68dfff"/><stop offset="1" stop-color="#1685d5"/></radialGradient><filter id="te-electron-glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs><circle class="electron-halo" cx="24" cy="24" r="15"/><path class="electron-trail" d="M4 35 Q11 31 16 26"/><circle class="electron-core" cx="24" cy="24" r="7.5" filter="url(#te-electron-glow)"/><circle class="electron-glint" cx="21.5" cy="21" r="2"/></svg>';c.setAttribute('aria-hidden','true');document.body.append(c);addEventListener('pointermove',e=>c.style.transform='translate3d('+e.clientX+'px,'+e.clientY+'px,0)',{passive:true});document.addEventListener('pointerdown',()=>c.classList.add('is-down'));document.addEventListener('pointerup',()=>c.classList.remove('is-down'));document.addEventListener('pointerleave',()=>c.classList.add('is-hidden'));document.addEventListener('pointerenter',()=>c.classList.remove('is-hidden'))}function burst(x,y){const l=document.createElement('span');l.className='te-click-burst';l.style.left=x+'px';l.style.top=y+'px';for(let n=0;n<24;n++){const p=document.createElement('i'),a=2*Math.PI*n/24,d=22+Math.random()*90;p.className=['spark','arc','dot'][n%3];p.style.setProperty('--dx',Math.cos(a)*d+'px');p.style.setProperty('--dy',Math.sin(a)*d+'px');p.style.setProperty('--delay',Math.random()*90+'ms');p.style.setProperty('--size',(2+Math.random()*3)+'px');l.append(p)}document.body.append(l);setTimeout(()=>l.remove(),900)}if(fine)document.addEventListener('pointerdown',e=>burst(e.clientX,e.clientY),{passive:true})})();
-(()=>{const logo=document.querySelector('.header .brand'),lamp=document.querySelector('.header .brand-mark');if(!logo||!lamp)return;let clicks=0,timer=0,cable=null,drag=false,connected=false,raf=0,pt=null;function draw(t=0){if(!cable||connected)return;const b=lamp.getBoundingClientRect(),x=b.left+b.width/2,y=b.bottom-2,p=drag&&pt?pt:{x:x+Math.sin(t*.0017)*13,y:y+86+Math.abs(Math.sin(t*.0013))*7},dx=p.x-x,d='M '+x+' '+y+' C '+(x+dx*.12-34)+' '+(y+42)+', '+(p.x-dx*.15+30)+' '+(p.y-28)+', '+p.x+' '+p.y;cable.grip.style.left=p.x+'px';cable.grip.style.top=p.y+'px';cable.svg.setAttribute('viewBox','0 0 '+innerWidth+' '+innerHeight);cable.path.setAttribute('d',d);cable.shadow.setAttribute('d',d);cable.coil.setAttribute('cx',p.x-3);cable.coil.setAttribute('cy',p.y-7);if(!drag)raf=requestAnimationFrame(draw)}function finish(){const f=document.createElement('div');f.className='te-collapse-finale';f.innerHTML='<div class="te-finale-nebula"></div><div class="te-collapse-stars"></div><div class="te-finale-shockwave"></div><div class="te-black-hole"><i class="te-bh-disk"></i><i class="te-bh-shadow"></i><i class="te-bh-photon-ring"></i><i class="te-bh-lensing"></i></div><div class="te-finale-title"><small>СИСТЕМА АКТИВИРОВАНА</small><b>TRUST <i>×</i> ENERGY</b><span>ЭНЕРГИЯ НАЙДЕНА. ВСЕЛЕННАЯ ОТКРЫТА.</span></div>';document.body.append(f);document.body.classList.add('te-collapse-running');requestAnimationFrame(()=>f.classList.add('is-live'));setTimeout(()=>f.classList.add('is-fading'),5900);setTimeout(()=>{f.remove();document.body.classList.remove('te-collapse-running')},7600)}function power(){if(connected)return;connected=true;drag=false;cancelAnimationFrame(raf);cable.grip.classList.add('is-connected');cable.port.classList.add('is-connected');cable.hint.firstChild.textContent='ЭНЕРГИЯ ПОДКЛЮЧЕНА';document.body.classList.add('te-lamp-overcharged','te-celestial-powered');const s=document.createElement('div');s.className='te-celestial-stage';s.innerHTML='<div class="te-celestial-quasar"><i class="te-quasar-jet"></i><i class="te-quasar-disk"></i><i class="te-quasar-core"></i><i class="te-quasar-halo"></i></div><div class="te-celestial-sun"><i class="te-sun-surface"></i><i class="te-sun-corona"></i><i class="te-sun-flare"></i></div><div class="te-celestial-orbit"></div>';document.body.append(s);finish();setTimeout(()=>{if(s.isConnected){document.body.classList.add('te-celestial-sun');setTimeout(()=>document.body.classList.remove('te-celestial-sun'),6200)}},18000)}function reveal(){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.classList.add('te-cable-overlay');svg.innerHTML='<path class="te-cable-shadow"/><path class="te-cable-line"/><circle class="te-cable-coil" r="5"/>';document.body.append(svg);const grip=document.createElement('button');grip.className='te-cable-grip';grip.type='button';grip.innerHTML='<span></span>';document.body.append(grip);const port=document.createElement('button');port.className='te-energy-port';port.type='button';port.innerHTML='<span class="te-energy-core"></span><b>ENERGY</b>';document.body.append(port);const hint=document.createElement('div');hint.className='te-cable-hint';hint.innerHTML='<span>Похоже, от лампы свисает провод…</span><button type="button" class="te-cable-hint-close">×</button>';document.body.append(hint);cable={svg,path:svg.querySelector('.te-cable-line'),shadow:svg.querySelector('.te-cable-shadow'),coil:svg.querySelector('.te-cable-coil'),grip,port,hint};hint.querySelector('button').onclick=()=>hint.classList.add('is-collapsed');grip.onpointerdown=e=>{drag=true;pt={x:e.clientX,y:e.clientY};grip.setPointerCapture?.(e.pointerId);cancelAnimationFrame(raf);draw(performance.now());e.preventDefault()};grip.onpointermove=e=>{if(drag){pt={x:e.clientX,y:e.clientY};draw(performance.now())}};const up=e=>{if(!drag)return;drag=false;const r=port.getBoundingClientRect();if(e.clientX>=r.left-24&&e.clientX<=r.right+24&&e.clientY>=r.top-24&&e.clientY<=r.bottom+24)power();else{pt=null;raf=requestAnimationFrame(draw)}};grip.onpointerup=up;grip.onpointercancel=up;port.onclick=power;draw(performance.now())}logo.addEventListener('click',e=>{e.preventDefault();clicks++;clearTimeout(timer);timer=setTimeout(()=>{if(clicks<3)location.href=logo.href;clicks=0},850);if(clicks>=3){clearTimeout(timer);clicks=0;if(!cable)reveal()}})})();
-(()=>{const card=document.querySelector('[data-copy-email]');if(!card)return;async function copy(v){if(navigator.clipboard&&isSecureContext){await navigator.clipboard.writeText(v);return}const t=document.createElement('textarea');t.value=v;t.style.position='fixed';t.style.opacity='0';document.body.append(t);t.select();const ok=document.execCommand('copy');t.remove();if(!ok)throw Error('copy failed')}let timer=0;card.onclick=async()=>{const a=card.querySelector('.customer-email-address');try{await copy(card.dataset.copyEmail);card.classList.add('is-copied');if(a)a.innerHTML='Адрес скопирован ✓'}catch(_){if(a)a.textContent='Не удалось скопировать — выделите адрес вручную'}clearTimeout(timer);timer=setTimeout(()=>{document.querySelector('.lead-form-card')?.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{card.classList.remove('is-copied');if(a)a.innerHTML='roman@trust-energy.ru <i aria-hidden="true">⧉</i>'},900)},4000)}})();
-(()=>{let menu=null,last=null;const editable=e=>e instanceof HTMLElement&&(e.isContentEditable||/^(INPUT|TEXTAREA)$/.test(e.tagName));const hide=()=>{menu?.remove();menu=null};document.addEventListener('contextmenu',e=>{e.preventDefault();hide();last=editable(e.target)?e.target:null;menu=document.createElement('div');menu.className='te-context-menu';menu.style.left=Math.min(e.clientX,innerWidth-190)+'px';menu.style.top=Math.min(e.clientY,innerHeight-150)+'px';const add=(label,fn,disabled=false)=>{const b=document.createElement('button');b.type='button';b.className='te-context-item';b.textContent=label;b.disabled=disabled;b.onclick=async()=>{try{await fn()}catch(_){}hide()};menu.append(b)};add('Копировать',()=>navigator.clipboard.writeText(String(getSelection()||location.href)),!String(getSelection()||location.href));add('Вставить',async()=>{if(!last)throw 0;const t=await navigator.clipboard.readText();last.focus();if(last.isContentEditable)document.execCommand('insertText',false,t);else{last.setRangeText(t,last.selectionStart??last.value.length,last.selectionEnd??last.value.length,'end');last.dispatchEvent(new Event('input',{bubbles:true}))}},!last);add('Выделить всё',()=>{if(editable(e.target)){e.target.focus();e.target.select?.()}else{const r=document.createRange();r.selectNodeContents(document.body);getSelection().removeAllRanges();getSelection().addRange(r)}});document.body.append(menu)});document.addEventListener('pointerdown',e=>{if(menu&&!e.target.closest('.te-context-menu'))hide()});document.addEventListener('keydown',e=>{if(e.key==='Escape')hide()})})();
+// Custom energy cursor; no probe/crosshair artwork.
+(() => {
+  if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
+  const cursor=document.createElement('div'); cursor.id='te-custom-cursor'; cursor.setAttribute('aria-hidden','true');
+  cursor.innerHTML='<span></span><i></i>';
+  document.body.appendChild(cursor);
+  window.addEventListener('pointermove',e=>{cursor.style.transform=`translate3d(${e.clientX}px,${e.clientY}px,0)`;},{passive:true});
+  document.addEventListener('pointerdown',()=>cursor.classList.add('is-down'));
+  document.addEventListener('pointerup',()=>cursor.classList.remove('is-down'));
+  document.addEventListener('pointerleave',()=>cursor.classList.add('is-hidden'));
+  document.addEventListener('pointerenter',()=>cursor.classList.remove('is-hidden'));
+})();
+
+// Three-click logo easter egg: a small elastic cable hangs from the lamp.
+// Drag its end to the discreet ENERGY socket; no modal puzzle or blocking overlay.
+(() => {
+  const logo = document.querySelector('.header .brand');
+  const lamp = document.querySelector('.header .brand-mark');
+  if (!logo || !lamp) return;
+
+  let clicks = 0;
+  let clickTimer = 0;
+  let cable = null;
+  let dragging = false;
+  let connected = false;
+  let raf = 0;
+  let dragPoint = null;
+  let phase = 0;
+  let celestialTimer = 0;
+  let sunTimer = 0;
+  let resizeHandler = null;
+
+  const createCelestial = () => {
+    if (document.querySelector('.te-celestial-stage')) return;
+    const stage = document.createElement('div');
+    stage.className = 'te-celestial-stage';
+    stage.setAttribute('aria-hidden', 'true');
+    stage.innerHTML = '<div class="te-celestial-quasar"><i class="te-quasar-jet"></i><i class="te-quasar-disk"></i><i class="te-quasar-core"></i><i class="te-quasar-halo"></i></div><div class="te-celestial-sun"><i class="te-sun-surface"></i><i class="te-sun-corona"></i><i class="te-sun-flare"></i></div>';
+    document.body.appendChild(stage);
+  };
+
+  const stopCelestial = () => {
+    if (celestialTimer) clearInterval(celestialTimer);
+    if (sunTimer) clearTimeout(sunTimer);
+    celestialTimer = sunTimer = 0;
+    document.body.classList.remove('te-celestial-powered', 'te-celestial-sun');
+    document.querySelector('.te-celestial-stage')?.remove();
+  };
+
+  const removeCable = () => {
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    cable?.svg.remove();
+    cable?.grip.remove();
+    cable?.target.remove();
+    cable?.hint.remove();
+    cable = null;
+    if (resizeHandler) window.removeEventListener('resize', resizeHandler);
+    resizeHandler = null;
+    dragging = false;
+    connected = false;
+    document.body.classList.remove('te-lamp-overcharged');
+    stopCelestial();
+  };
+
+  const positionCable = (time = 0) => {
+    if (!cable || connected) return;
+    const bulb = lamp.getBoundingClientRect();
+    const ax = bulb.left + bulb.width * .5;
+    const ay = bulb.bottom - 2;
+    const swing = dragging && dragPoint
+      ? dragPoint
+      : { x: ax + Math.sin(time * .0017 + phase) * 13, y: ay + 82 + Math.abs(Math.sin(time * .0013 + phase)) * 7 };
+    cable.grip.style.left = `${swing.x}px`;
+    cable.grip.style.top = `${swing.y}px`;
+    cable.svg.setAttribute('viewBox', `0 0 ${window.innerWidth} ${window.innerHeight}`);
+    const dx = swing.x - ax;
+    const d = `M ${ax} ${ay} C ${ax + dx * .12 - 34} ${ay + 42}, ${swing.x - dx * .15 + 30} ${swing.y - 28}, ${swing.x} ${swing.y}`;
+    cable.path.setAttribute('d', d);
+    cable.shadow.setAttribute('d', d);
+    cable.coil.setAttribute('cx', `${swing.x - 3}`);
+    cable.coil.setAttribute('cy', `${swing.y - 7}`);
+    if (!dragging) raf = requestAnimationFrame(positionCable);
+    else raf = 0;
+  };
+
+  const powerUp = () => {
+    if (connected) return;
+    connected = true;
+    dragging = false;
+    if (raf) cancelAnimationFrame(raf);
+    raf = 0;
+    cable.grip.classList.add('is-connected');
+    cable.target.classList.add('is-connected');
+    cable.hint.querySelector('.te-cable-hint-text').textContent = 'ЭНЕРГИЯ ПОДКЛЮЧЕНА';
+    cable.hint.classList.add('is-powered');
+    document.body.classList.add('te-lamp-overcharged', 'te-celestial-powered');
+    createCelestial();
+    celestialTimer = window.setInterval(() => {
+      document.body.classList.add('te-celestial-sun');
+      sunTimer = window.setTimeout(() => document.body.classList.remove('te-celestial-sun'), 7200);
+    }, 22000);
+  };
+
+  const revealCable = () => {
+    if (cable) return;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.classList.add('te-cable-overlay');
+    svg.setAttribute('aria-hidden', 'true');
+    svg.innerHTML = '<path class="te-cable-shadow"/><path class="te-cable-line"/><circle class="te-cable-coil" r="5"/>';
+    document.body.appendChild(svg);
+
+    const grip = document.createElement('button');
+    grip.type = 'button';
+    grip.className = 'te-cable-grip';
+    grip.setAttribute('aria-label', 'Взять свободный конец провода и подключить к ENERGY');
+    grip.innerHTML = '<span></span>';
+    document.body.appendChild(grip);
+
+    const target = document.createElement('button');
+    target.type = 'button';
+    target.className = 'te-energy-port';
+    target.setAttribute('aria-label', 'Подключить провод к ENERGY');
+    target.innerHTML = '<span class="te-energy-core"></span><b>ENERGY</b>';
+    document.body.appendChild(target);
+
+    const hint = document.createElement('div');
+    hint.className = 'te-cable-hint';
+    hint.innerHTML = '<span class="te-cable-hint-text">Похоже, от лампы свисает провод…</span><button type="button" class="te-cable-hint-close" aria-label="Свернуть подсказку">×</button>';
+    document.body.appendChild(hint);
+
+    cable = { svg, path: svg.querySelector('.te-cable-line'), shadow: svg.querySelector('.te-cable-shadow'), coil: svg.querySelector('.te-cable-coil'), grip, target, hint };
+    hint.querySelector('.te-cable-hint-close').addEventListener('click', () => hint.classList.add('is-collapsed'));
+    grip.addEventListener('pointerdown', event => {
+      if (connected) return;
+      dragging = true;
+      dragPoint = { x: event.clientX, y: event.clientY };
+      grip.setPointerCapture?.(event.pointerId);
+      grip.classList.add('is-grabbed');
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      positionCable(performance.now());
+      event.preventDefault();
+    });
+    grip.addEventListener('pointermove', event => {
+      if (!dragging) return;
+      dragPoint = { x: event.clientX, y: event.clientY };
+      positionCable(performance.now());
+    });
+    const release = event => {
+      if (!dragging) return;
+      dragging = false;
+      grip.classList.remove('is-grabbed');
+      const r = target.getBoundingClientRect();
+      const x = event.clientX, y = event.clientY;
+      const inside = x >= r.left - 20 && x <= r.right + 20 && y >= r.top - 20 && y <= r.bottom + 20;
+      if (inside) powerUp();
+      else { dragPoint = null; raf = requestAnimationFrame(positionCable); }
+    };
+    grip.addEventListener('pointerup', release);
+    grip.addEventListener('pointercancel', release);
+    target.addEventListener('click', event => {
+      if (!connected && event.detail === 0) powerUp(); // keyboard activation
+    });
+    target.addEventListener('pointerup', event => {
+      if (dragging) release(event);
+    });
+    resizeHandler = () => { if (cable && !dragging && !connected) positionCable(performance.now()); };
+    window.addEventListener('resize', resizeHandler, { passive: true });
+    phase = Math.random() * Math.PI * 2;
+    positionCable(performance.now());
+  };
+
+  logo.addEventListener('click', event => {
+    event.preventDefault();
+    clicks += 1;
+    clearTimeout(clickTimer);
+    clickTimer = window.setTimeout(() => {
+      if (clicks > 0 && clicks < 3) window.location.href = logo.href;
+      clicks = 0;
+    }, 900);
+    if (clicks >= 3) {
+      clearTimeout(clickTimer);
+      clicks = 0;
+      if (!cable) revealCable();
+      else removeCable();
+    }
+  });
+})();
+
+// Brand-styled context menu with real copy/paste actions (clipboard permissions remain browser-controlled).
+(() => {
+  let menu=null,lastEditable=null;
+  const editable=el=>el instanceof HTMLElement&&(el.isContentEditable||/^(INPUT|TEXTAREA)$/.test(el.tagName));
+  const hide=()=>{menu?.remove();menu=null;};
+  const selectedText=()=>{
+    const el=lastEditable;
+    if(el&&(/^(INPUT|TEXTAREA)$/.test(el.tagName))&&el.selectionStart!==el.selectionEnd)return el.value.slice(el.selectionStart,el.selectionEnd);
+    return String(window.getSelection?.()||'');
+  };
+  const item=(label,action,disabled=false)=>{
+    const b=document.createElement('button');b.type='button';b.className='te-context-item';b.textContent=label;b.disabled=disabled;
+    b.addEventListener('click',async()=>{try{await action();}catch(e){announce('Браузер не разрешил операцию с буфером обмена.');}hide();});menu.appendChild(b);
+  };
+  let noticeTimer=0;
+  const announce=message=>{let n=document.querySelector('.te-context-notice');if(!n){n=document.createElement('div');n.className='te-context-notice';n.setAttribute('role','status');document.body.appendChild(n);}n.textContent=message;n.classList.add('is-visible');clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>n.classList.remove('is-visible'),2200);};
+  document.addEventListener('contextmenu',event=>{
+    event.preventDefault();hide();
+    lastEditable=editable(event.target)?event.target:null;
+    menu=document.createElement('div');menu.className='te-context-menu';menu.setAttribute('role','menu');menu.style.left=`${Math.min(event.clientX,innerWidth-190)}px`;menu.style.top=`${Math.min(event.clientY,innerHeight-150)}px`;
+    const selected=selectedText();
+    item('Копировать',async()=>{const text=selected||location.href;if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(text);else{const ta=document.createElement('textarea');ta.value=text;document.body.appendChild(ta);ta.select();const ok=document.execCommand('copy');ta.remove();if(!ok)throw Error('copy');}announce(selected?'Текст скопирован':'Адрес страницы скопирован');},!selected&&!location.href);
+    item('Вставить',async()=>{if(!lastEditable)throw Error('not-editable');const text=await navigator.clipboard.readText();if(lastEditable.isContentEditable){lastEditable.focus();document.execCommand('insertText',false,text);}else{const el=lastEditable,start=el.selectionStart??el.value.length,end=el.selectionEnd??el.value.length;el.setRangeText(text,start,end,'end');el.dispatchEvent(new Event('input',{bubbles:true}));el.focus();}announce('Текст вставлен');},!lastEditable);
+    item('Выделить всё',()=>{if(editable(event.target)){event.target.focus();if(event.target.select)event.target.select();else document.execCommand('selectAll');}else{const range=document.createRange();range.selectNodeContents(document.body);const sel=getSelection();sel.removeAllRanges();sel.addRange(range);}});
+    document.body.appendChild(menu);menu.querySelector('button')?.focus();
+  });
+  document.addEventListener('pointerdown',event=>{if(menu&&!event.target.closest('.te-context-menu'))hide();});
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')hide();});
+})();
+
+
+// Customer email: copy address, then guide the visitor to the document-enabled request form.
+(() => {
+  const card = document.querySelector('[data-copy-email]');
+  if (!card) return;
+  const copyText = async (value) => {
+    if (navigator.clipboard && window.isSecureContext) {
+      await navigator.clipboard.writeText(value);
+      return;
+    }
+    const helper = document.createElement('textarea');
+    helper.value = value;
+    helper.setAttribute('readonly', '');
+    helper.style.position = 'fixed';
+    helper.style.opacity = '0';
+    document.body.appendChild(helper);
+    helper.select();
+    const ok = document.execCommand('copy');
+    helper.remove();
+    if (!ok) throw new Error('copy unavailable');
+  };
+  card.addEventListener('click', async () => {
+    const value = card.dataset.copyEmail || 'roman@trust-energy.ru';
+    try {
+      await copyText(value);
+      card.classList.add('is-copied');
+      const address = card.querySelector('.customer-email-address');
+      if (address) address.dataset.originalText ||= address.textContent.trim();
+      if (address) address.innerHTML = 'Адрес скопирован <i aria-hidden="true">✓</i>';
+    } catch (_) {
+      card.classList.add('copy-failed');
+    }
+    document.querySelector('.lead-form-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.setTimeout(() => {
+      const address = card.querySelector('.customer-email-address');
+      if (address && address.dataset.originalText) address.innerHTML = `${address.dataset.originalText} <i aria-hidden="true">↗</i>`;
+      card.classList.remove('is-copied', 'copy-failed');
+    }, 2400);
+  });
+})();

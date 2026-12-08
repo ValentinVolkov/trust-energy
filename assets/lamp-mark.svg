@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" fill="none">
+<defs>
+  <linearGradient id="bulbStroke" x1="18" y1="10" x2="82" y2="90" gradientUnits="userSpaceOnUse"><stop stop-color="#D8FBFF"/><stop offset=".42" stop-color="#62D9FF"/><stop offset="1" stop-color="#318BFF"/></linearGradient>
+  <filter id="softGlow" x="-70%" y="-70%" width="240%" height="240%"><feGaussianBlur stdDeviation="3.4" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g stroke="url(#bulbStroke)" stroke-linecap="round" stroke-linejoin="round" filter="url(#softGlow)">
+  <path stroke-width="4.6" d="M50 10.5c-17.2 0-29.5 12.7-29.5 29.1 0 10.8 5.2 17.7 12.4 24.9 4.1 4.1 5.7 8.3 5.7 13.2h22.8c0-4.9 1.6-9.1 5.7-13.2 7.2-7.2 12.4-14.1 12.4-24.9C79.5 23.2 67.2 10.5 50 10.5Z"/>
+  <path stroke-width="3.8" d="M39 78h22M40.5 85h19M43 92h14"/>
+  <path stroke-width="3.4" d="M39 39h8l5 8-8 9h12l5-9h-8l-4-8"/>
+  <path stroke-width="2.5" opacity=".8" d="M50 20v5M33 28l4 4M67 28l-4 4"/>
+</g>
+</svg>
